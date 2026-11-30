@@ -1,0 +1,34 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version prüfen
+        run: |
+          VERSION=$(python3 -c 'import json; print(json.load(open("stock_alarm/plugin.json"))["version"])')
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME passt nicht zur plugin.json-Version $VERSION" >&2
+            exit 1
+          fi
+
+      - name: Syntax prüfen
+        run: python3 -m py_compile stock_alarm/*.py
+
+      - name: ZIP bauen
+        run: ./scripts/build.sh
+
+      - name: Release anlegen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true

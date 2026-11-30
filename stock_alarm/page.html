@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FilaMan - Stock Alarm</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <script>
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'brand');
+  </script>
+  <style>
+    html[data-theme="brand"], html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="light"] { color-scheme: light; }
+    html[data-theme="brand"] { --text:#e9f3ec; --muted:#b5c7bd; --accent:#4ee3a2; --warn:#ffb454; --bad:#ff7a7a; --line:rgba(255,255,255,.12); --chip:rgba(255,255,255,.06); }
+    html[data-theme="light"] { --text:#1a231e; --muted:#53645a; --accent:#1c9b6b; --warn:#b26a00; --bad:#c62828; --line:rgba(26,35,30,.16); --chip:rgba(26,35,30,.05); }
+    html[data-theme="dark"]  { --text:#eef1f7; --muted:#9aa4b7; --accent:#73d1ff; --warn:#ffb454; --bad:#ff7a7a; --line:rgba(255,255,255,.12); --chip:rgba(255,255,255,.06); }
+
+    body { margin:0; padding:4px 2px 24px; background:transparent; color:var(--text);
+           font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
+    h2 { font-size:16px; margin:0 0 12px; font-weight:600; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    .card { border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; background:var(--chip); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px 16px; }
+    label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
+    label.check { flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; }
+    input[type=text], input[type=password], input[type=number], input[type=url], input[type=time], select {
+      font:inherit; color:var(--text); background:transparent; border:1px solid var(--line);
+      border-radius:8px; padding:6px 10px; min-width:0; }
+    input:focus, select:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .row > input { flex:1; }
+    button { font:inherit; color:var(--text); background:var(--chip); border:1px solid var(--line);
+             border-radius:999px; padding:6px 16px; cursor:pointer; }
+    button.primary { border-color:var(--accent); color:var(--accent); font-weight:600; }
+    button:disabled { opacity:.5; cursor:default; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+    .hint { color:var(--muted); font-size:12px; }
+    .msg { margin-top:10px; font-size:13px; min-height:1em; }
+    .msg.ok { color:var(--accent); } .msg.err { color:var(--bad); }
+    table { width:100%; border-collapse:collapse; }
+    th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    th { color:var(--muted); font-weight:500; font-size:12px; }
+    th.sort { cursor:pointer; user-select:none; white-space:nowrap; }
+    th.sort:hover { color:var(--text); }
+    th.sort::after { content:' ↕'; opacity:.35; }
+    th.sort.asc::after { content:' ▲'; opacity:1; color:var(--accent); }
+    th.sort.desc::after { content:' ▼'; opacity:1; color:var(--accent); }
+    td.id { color:var(--muted); font-variant-numeric:tabular-nums; }
+    td.num, th.num { text-align:right; white-space:nowrap; }
+    td input[type=number] { width:90px; text-align:right; }
+    .low { color:var(--warn); font-weight:600; }
+    .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; min-width:80px; }
+    .bar > span { display:block; height:100%; background:var(--warn); }
+    .muted { color:var(--muted); }
+    .pill { display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--line); font-size:12px; color:var(--muted); }
+    .changed input { border-color:var(--accent); }
+    .chats button { margin:4px 6px 0 0; }
+    .field { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:13px; }
+    .slot { display:flex; gap:6px; align-items:center; }
+    .slot select { flex:1; }
+    .slot select.time { flex:0 0 92px; }
+    .slot button { padding:4px 10px; }
+    .note { border:1px solid var(--accent); border-radius:10px; padding:10px 12px; margin:0 0 10px; }
+    .ok { color:var(--accent); }
+    [hidden] { display:none !important; }
+    .tablewrap { overflow-x:auto; }
+  </style>
+</head>
+<body>
+  <h1>🔔 Stock Alarm</h1>
+  <p class="sub" data-t="sub"></p>
+
+  <!-- Status -->
+  <section class="card">
+    <h2 data-t="low.title"></h2>
+    <div id="status-meta" class="hint"></div>
+    <div id="low-empty" class="muted" hidden data-t="low.empty"></div>
+    <div class="tablewrap">
+      <table id="low-table" hidden>
+        <thead><tr><th>Filament</th><th class="num" data-t="col.stock"></th><th class="num">Minimum</th><th class="num" data-t="col.missing"></th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Einstellungen / Settings -->
+  <section class="card" id="settings">
+    <h2 data-t="cfg.title"></h2>
+    <p id="no-admin" class="muted" hidden data-t="cfg.no_admin"></p>
+    <form id="cfg-form" autocomplete="off" hidden>
+      <label class="check"><input type="checkbox" name="enabled" /> <span data-t="cfg.enabled"></span></label>
+      <div class="grid" style="margin-top:12px">
+        <label><span data-t="cfg.token"></span>
+          <input type="password" name="bot_token" placeholder="123456:ABC…" />
+          <span class="hint" data-t="cfg.token_hint"></span>
+        </label>
+        <label><span data-t="cfg.chat"></span>
+          <div class="row"><input type="text" name="chat_id" data-t-ph="cfg.chat_ph" />
+            <button type="button" id="btn-detect" data-t="cfg.detect"></button></div>
+          <span class="hint" data-t="cfg.chat_hint"></span>
+          <div class="chats" id="chats"></div>
+        </label>
+        <div class="field"><span data-t="cfg.times"></span>
+          <div id="schedules"></div>
+          <button type="button" id="btn-add-slot" style="align-self:flex-start" data-t="cfg.add_time"></button>
+          <span class="hint" data-t="cfg.times_hint"></span>
+        </div>
+        <label><span data-t="cfg.quiet"></span>
+          <div class="row"><input type="time" name="quiet_start" /> <span class="muted" data-t="cfg.to"></span> <input type="time" name="quiet_end" /></div>
+          <span class="hint" data-t="cfg.quiet_hint"></span>
+        </label>
+        <label><span data-t="cfg.tz"></span>
+          <input type="text" name="timezone" placeholder="Europe/Berlin" />
+        </label>
+        <label><span data-t="cfg.lang"></span>
+          <select name="language">
+            <option value="auto" data-t="cfg.lang_auto"></option>
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+          </select>
+          <span class="hint" data-t="cfg.lang_hint"></span>
+        </label>
+        <label><span data-t="cfg.url"></span>
+          <input type="url" name="filaman_url" placeholder="http://filaman.local:8083" />
+          <span class="hint" data-t="cfg.url_hint"></span>
+        </label>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+        <label class="check"><input type="checkbox" name="notify_immediately" /> <span data-t="cfg.immediately"></span></label>
+        <label class="check"><input type="checkbox" name="notify_all_clear" /> <span data-t="cfg.all_clear"></span></label>
+        <label class="check"><input type="checkbox" name="include_low_spools" /> <span data-t="cfg.spools"></span></label>
+        <label class="check"><input type="checkbox" name="commands_enabled" /> <span data-t="cfg.commands"></span></label>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" data-t="btn.save"></button>
+        <button type="button" id="btn-test" data-t="btn.test"></button>
+        <button type="button" id="btn-send" data-t="btn.send"></button>
+      </div>
+      <div class="msg" id="cfg-msg"></div>
+    </form>
+  </section>
+
+  <!-- Mindestbestände / Minimum stock -->
+  <section class="card">
+    <h2 data-t="min.title"></h2>
+    <div class="note">
+      <b data-t="min.note1"></b><br />
+      <span data-t-html="min.note2"></span>
+      <div class="hint" style="margin-top:4px" data-t="min.note3"></div>
+    </div>
+    <p class="hint" id="watch-count"></p>
+    <div class="row" style="margin-bottom:10px">
+      <input type="text" id="filter" data-t-ph="min.search" />
+      <select id="material-filter"><option value="" data-t="min.f_material"></option></select>
+      <select id="watch-filter">
+        <option value="all" data-t="min.f_all"></option>
+        <option value="set" data-t="min.f_set"></option>
+        <option value="unset" data-t="min.f_unset"></option>
+      </select>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <span class="muted" data-t="min.bulk"></span>
+      <input type="number" id="bulk-value" min="0" step="50" placeholder="g" style="max-width:100px" />
+      <button type="button" id="btn-bulk" data-t="min.apply"></button>
+    </div>
+    <div class="tablewrap">
+      <table id="fil-table">
+        <thead><tr>
+          <th class="sort num" data-sort="id">#</th>
+          <th class="sort" data-sort="name">Filament</th>
+          <th class="sort" data-sort="material">Material</th>
+          <th class="sort num" data-sort="spools" data-t="col.spools"></th>
+          <th class="sort num" data-sort="stock" data-t="col.stock"></th>
+          <th class="sort num" data-sort="min" data-t="col.min"></th>
+          <th class="sort" data-sort="watch" data-t="col.watch"></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <button type="button" class="primary" id="btn-save-min" disabled></button>
+      <button type="button" id="btn-reset-min" disabled data-t="min.discard"></button>
+    </div>
+    <div class="msg" id="min-msg"></div>
+  </section>
+
+<script>
+(function () {
+  // ---------- Sprache / language (folgt FilaMan: localStorage 'lang') ----------
+  var LANG = (function () {
+    var l = ''; try { l = localStorage.getItem('lang') || ''; } catch (e) {}
+    if (!l) l = (navigator.language || 'en');
+    return l.toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
+  })();
+  var LOCALE = LANG === 'de' ? 'de-DE' : 'en-GB';
+  document.documentElement.lang = LANG;
+  window.addEventListener('storage', function (ev) { if (ev.key === 'lang') location.reload(); });
+
+  var I18N = {
+    de: {
+      'sub': 'Meldet per Telegram, wenn Filamente unter ihren Mindestbestand fallen.',
+      'low.title': 'Aktuell unter Mindestbestand',
+      'low.empty': '✅ Alle überwachten Filamente liegen über ihrem Mindestbestand.',
+      'col.stock': 'Bestand', 'col.missing': 'Fehlt', 'col.spools': 'Spulen', 'col.min': 'Mindestbestand (g)', 'col.watch': 'Überwachung',
+      'cfg.title': 'Benachrichtigung',
+      'cfg.no_admin': 'Die Einstellungen kann nur ein Administrator (Recht „Plugins verwalten“) ändern.',
+      'cfg.enabled': 'Bestandsalarm aktiv',
+      'cfg.token': 'Telegram-Bot-Token', 'cfg.token_hint': 'Von @BotFather. Leer lassen = gespeicherten Token behalten.',
+      'cfg.token_saved': 'gespeichert',
+      'cfg.chat': 'Chat-ID', 'cfg.chat_ph': 'z. B. 123456789', 'cfg.detect': 'Chat finden',
+      'cfg.chat_hint': 'Schreib dem Bot zuerst eine Nachricht (z. B. /start), dann „Chat finden“.',
+      'cfg.times': 'Sendezeiten', 'cfg.add_time': '+ Weitere Zeit',
+      'cfg.times_hint': 'Zu jeder Zeit kommt die komplette Liste – nur wenn etwas unter Minimum ist.',
+      'cfg.quiet': 'Ruhezeit (keine Nachrichten)', 'cfg.to': 'bis', 'cfg.quiet_hint': 'Leer = keine Ruhezeit. Fällige Nachrichten kommen danach.',
+      'cfg.tz': 'Zeitzone',
+      'cfg.lang': 'Sprache der Telegram-Nachrichten', 'cfg.lang_auto': 'Automatisch (FilaMan-Sprache)',
+      'cfg.lang_hint': 'Automatisch = Sprache, die du in FilaMan eingestellt hast. Befehle gehen immer deutsch und englisch.',
+      'cfg.url': 'FilaMan-Adresse für Links (optional)', 'cfg.url_hint': 'Macht die Filamente in der Nachricht anklickbar (z. B. Tailscale-Adresse).',
+      'cfg.immediately': 'Sofort melden, wenn ein Filament neu unter Minimum fällt',
+      'cfg.all_clear': 'Melden, wenn wieder alles aufgefüllt ist',
+      'cfg.spools': 'Zusätzlich fast leere Einzelspulen auflisten',
+      'cfg.commands': 'Befehle im Chat beantworten (/status, /bestand, /hersteller, /pause …)',
+      'btn.save': 'Speichern', 'btn.test': 'Testnachricht', 'btn.send': 'Liste jetzt senden',
+      'min.title': 'Mindestbestände festlegen',
+      'min.note1': 'ℹ️ Nur Filamente mit eingetragenem Mindestbestand werden überwacht.',
+      'min.note2': 'Feld <b>leer</b> = <b>wird nicht überwacht</b>, es kommt nie ein Alarm. Lass es z. B. leer bei Filamenten, die du nicht mehr nachkaufen willst.',
+      'min.note3': 'Verglichen wird die Summe aller Spulen des Filaments (ohne leere/archivierte). Dasselbe Feld wie „Mindestbestand (g)“ im Filament-Editor von FilaMan.',
+      'min.search': 'Suchen (Nr., Hersteller, Name, Farbe, Material)…',
+      'min.f_all': 'alle', 'min.f_set': 'nur überwachte', 'min.f_unset': 'nur nicht überwachte', 'min.f_material': 'alle Materialien', 'min.sort_hint': 'Zum Sortieren auf eine Spaltenüberschrift klicken.',
+      'min.bulk': 'Für alle angezeigten setzen:', 'min.apply': 'Übernehmen', 'min.discard': 'Verwerfen',
+      'min.empty_ph': 'leer',
+      'min.save': 'Änderungen speichern', 'min.save_n': '{n} Änderung(en) speichern',
+      'min.count': '{w} von {n} Filamenten werden überwacht.',
+      'min.saved': 'Mindestbestände gespeichert.', 'min.forbidden': 'Keine Berechtigung zum Ändern von Filamenten.',
+      'w.ok': '✓ überwacht', 'w.low': '⚠️ unter Minimum', 'w.off': '– nicht überwacht',
+      'st.on': 'Alarm aktiv', 'st.off': 'Alarm inaktiv', 'st.check': 'letzte Prüfung', 'st.msg': 'letzte Nachricht',
+      'st.next': 'nächste Liste', 'st.no_slot': 'keine Sendezeit eingestellt', 'st.quiet': '🌙 Ruhezeit',
+      'st.paused': '⏸ pausiert', 'st.until': 'bis', 'st.forever': '(bis /weiter)', 'st.resume': 'Pause aufheben',
+      'st.error': 'Letzter Fehler', 'spool': 'Spule',
+      'days.daily': 'Täglich', 'days.weekdays': 'Werktags (Mo–Fr)', 'days.weekend': 'Wochenende (Sa+So)',
+      'days.mon': 'Montag', 'days.tue': 'Dienstag', 'days.wed': 'Mittwoch', 'days.thu': 'Donnerstag', 'days.fri': 'Freitag', 'days.sat': 'Samstag', 'days.sun': 'Sonntag',
+      'remove': 'Entfernen',
+      'msg.need': 'Zum Aktivieren werden Bot-Token und Chat-ID gebraucht.',
+      'msg.saved': 'Gespeichert.', 'msg.test_ok': 'Testnachricht gesendet – schau in Telegram.',
+      'msg.sent': 'Liste mit {n} Einträgen gesendet.', 'msg.sent_ok': 'Nichts unter Minimum – „alles ok“ gesendet.',
+      'msg.searching': 'Suche …', 'msg.no_chats': 'Keine Chats gefunden. Schreib dem Bot eine Nachricht und versuch es nochmal.'
+    },
+    en: {
+      'sub': 'Sends a Telegram message when filaments drop below their minimum stock.',
+      'low.title': 'Currently below minimum stock',
+      'low.empty': '✅ All monitored filaments are above their minimum stock.',
+      'col.stock': 'Stock', 'col.missing': 'Missing', 'col.spools': 'Spools', 'col.min': 'Minimum stock (g)', 'col.watch': 'Monitoring',
+      'cfg.title': 'Notifications',
+      'cfg.no_admin': 'Only an administrator (permission "manage plugins") can change these settings.',
+      'cfg.enabled': 'Stock alarm active',
+      'cfg.token': 'Telegram bot token', 'cfg.token_hint': 'From @BotFather. Leave empty to keep the saved token.',
+      'cfg.token_saved': 'saved',
+      'cfg.chat': 'Chat ID', 'cfg.chat_ph': 'e.g. 123456789', 'cfg.detect': 'Find chat',
+      'cfg.chat_hint': 'Send the bot a message first (e.g. /start), then click "Find chat".',
+      'cfg.times': 'Send times', 'cfg.add_time': '+ Add time',
+      'cfg.times_hint': 'At each time you get the full list – only if something is below minimum.',
+      'cfg.quiet': 'Quiet hours (no messages)', 'cfg.to': 'to', 'cfg.quiet_hint': 'Empty = no quiet hours. Due messages are sent afterwards.',
+      'cfg.tz': 'Time zone',
+      'cfg.lang': 'Language of Telegram messages', 'cfg.lang_auto': 'Automatic (FilaMan language)',
+      'cfg.lang_hint': 'Automatic = the language you set in FilaMan. Commands always work in English and German.',
+      'cfg.url': 'FilaMan address for links (optional)', 'cfg.url_hint': 'Makes filaments in the message clickable (e.g. your Tailscale address).',
+      'cfg.immediately': 'Alert immediately when a filament newly drops below minimum',
+      'cfg.all_clear': 'Notify when everything is restocked',
+      'cfg.spools': 'Also list nearly empty spools',
+      'cfg.commands': 'Reply to chat commands (/status, /stock, /brands, /pause …)',
+      'btn.save': 'Save', 'btn.test': 'Test message', 'btn.send': 'Send list now',
+      'min.title': 'Set minimum stock',
+      'min.note1': 'ℹ️ Only filaments with a minimum stock set are monitored.',
+      'min.note2': '<b>Empty</b> field = <b>not monitored</b>, there will never be an alert. Leave it empty e.g. for filaments you won\'t buy again.',
+      'min.note3': 'The total of all spools of the filament is compared (empty/archived spools excluded). Same field as "Minimum stock (g)" in FilaMan\'s filament editor.',
+      'min.search': 'Search (no., manufacturer, name, color, material)…',
+      'min.f_all': 'all', 'min.f_set': 'monitored only', 'min.f_unset': 'not monitored only', 'min.f_material': 'all materials', 'min.sort_hint': 'Click a column header to sort.',
+      'min.bulk': 'Set for all shown:', 'min.apply': 'Apply', 'min.discard': 'Discard',
+      'min.empty_ph': 'empty',
+      'min.save': 'Save changes', 'min.save_n': 'Save {n} change(s)',
+      'min.count': '{w} of {n} filaments are monitored.',
+      'min.saved': 'Minimum stock saved.', 'min.forbidden': 'You are not allowed to change filaments.',
+      'w.ok': '✓ monitored', 'w.low': '⚠️ below minimum', 'w.off': '– not monitored',
+      'st.on': 'Alarm active', 'st.off': 'Alarm inactive', 'st.check': 'last check', 'st.msg': 'last message',
+      'st.next': 'next list', 'st.no_slot': 'no send time set', 'st.quiet': '🌙 quiet hours',
+      'st.paused': '⏸ paused', 'st.until': 'until', 'st.forever': '(until /resume)', 'st.resume': 'End pause',
+      'st.error': 'Last error', 'spool': 'Spool',
+      'days.daily': 'Daily', 'days.weekdays': 'Weekdays', 'days.weekend': 'Weekend',
+      'days.mon': 'Monday', 'days.tue': 'Tuesday', 'days.wed': 'Wednesday', 'days.thu': 'Thursday', 'days.fri': 'Friday', 'days.sat': 'Saturday', 'days.sun': 'Sunday',
+      'remove': 'Remove',
+      'msg.need': 'Bot token and chat ID are required to activate the alarm.',
+      'msg.saved': 'Saved.', 'msg.test_ok': 'Test message sent – check Telegram.',
+      'msg.sent': 'List with {n} entries sent.', 'msg.sent_ok': 'Nothing below minimum – "all good" sent.',
+      'msg.searching': 'Searching …', 'msg.no_chats': 'No chats found. Send the bot a message and try again.'
+    }
+  };
+  function t(key, vars) {
+    var s = (I18N[LANG] && I18N[LANG][key]) || I18N.en[key] || key;
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
+    return s;
+  }
+  document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); });
+  document.querySelectorAll('[data-t-html]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-t-html')); });
+  document.querySelectorAll('[data-t-ph]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-t-ph')); });
+
+  var API = '/api/v1/stock-alarm';
+  var $ = function (s) { return document.querySelector(s); };
+  var form = $('#cfg-form');
+  var filaments = [], edits = {}, tokenSaved = false;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function grams(v) { v = Number(v) || 0; return v >= 1000 ? (v / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 2 }) + ' kg' : Math.round(v) + ' g'; }
+  function when(iso) { if (!iso) return '–'; var d = new Date(iso); return d.toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }); }
+  function csrf() { var m = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; }
+
+  function api(method, url, body) {
+    var opts = { method: method, credentials: 'include', cache: 'no-store', headers: { 'X-Lang': LANG } };
+    if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    if (method !== 'GET') opts.headers['X-CSRF-Token'] = csrf();
+    return fetch(url, opts).then(function (r) {
+      return r.text().then(function (txt) {
+        var data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+        if (!r.ok) {
+          var d = data && (data.detail || data);
+          var msg = (d && (d.message || (typeof d === 'string' ? d : null))) || ('HTTP ' + r.status);
+          var err = new Error(msg); err.status = r.status; throw err;
+        }
+        return data;
+      });
+    });
+  }
+  function say(el, text, ok) { el.textContent = text || ''; el.className = 'msg ' + (text ? (ok ? 'ok' : 'err') : ''); }
+  function title(i) {
+    var extra = [i.color_name, i.material_type].filter(Boolean).join(', ');
+    return '<b>' + esc((i.manufacturer || '') + ' ' + (i.designation || '')) + '</b>' + (extra ? ' <span class="muted">(' + esc(extra) + ')</span>' : '');
+  }
+
+  // ---------- Status ----------
+  function loadStatus() {
+    return api('GET', API + '/status').then(function (s) {
+      var meta = [];
+      meta.push(t(s.ready ? 'st.on' : 'st.off'));
+      meta.push(t('st.check') + ': ' + when(s.last_check_at));
+      if (s.last_message_at) meta.push(t('st.msg') + ': ' + when(s.last_message_at));
+      if (s.ready && s.items.length) meta.push(t('st.next') + ': ' + (s.next_due_at ? when(s.next_due_at) : t('st.no_slot')));
+      if (s.quiet_now) meta.push(t('st.quiet'));
+      if (s.paused_until) meta.push(t('st.paused') + ' ' + (s.paused_until === 'forever' ? t('st.forever') : t('st.until') + ' ' + when(s.paused_until)));
+      $('#status-meta').innerHTML = esc(meta.join(' · ')) +
+        (s.paused_until ? ' <button type="button" id="btn-resume" style="padding:2px 10px;font-size:12px">' + esc(t('st.resume')) + '</button>' : '') +
+        (s.last_error ? '<div class="msg err">' + esc(t('st.error')) + ': ' + esc(s.last_error) + '</div>' : '');
+      var rb = $('#btn-resume');
+      if (rb) rb.onclick = function () { api('POST', API + '/resume').then(loadStatus).catch(function (e) { $('#status-meta').insertAdjacentHTML('beforeend', '<div class="msg err">' + esc(e.message) + '</div>'); }); };
+      var tb = $('#low-table tbody'); tb.innerHTML = '';
+      $('#low-empty').hidden = s.items.length > 0; $('#low-table').hidden = s.items.length === 0;
+      s.items.forEach(function (i) {
+        var pct = i.min_g ? Math.min(100, Math.round(i.total_g / i.min_g * 100)) : 0;
+        var name = i.kind === 'spool' ? '🧵 ' + esc(t('spool')) + ' #' + i.spool_id + ' – ' + title(i) : title(i);
+        tb.insertAdjacentHTML('beforeend',
+          '<tr><td><a href="/filaments/' + i.filament_id + '" target="_top" style="color:inherit;text-decoration:none">' + name + '</a></td>' +
+          '<td class="num low">' + grams(i.total_g) + '</td><td class="num">' + grams(i.min_g) + '</td>' +
+          '<td class="num">' + (i.kind === 'filament' ? grams(Math.max(0, i.min_g - i.total_g)) : '') + '</td>' +
+          '<td><div class="bar"><span style="width:' + pct + '%"></span></div></td></tr>');
+      });
+    }).catch(function (e) { $('#status-meta').innerHTML = '<span class="msg err">' + esc(e.message) + '</span>'; });
+  }
+
+  // ---------- Einstellungen / settings ----------
+  var DAYS = ['daily', 'weekdays', 'weekend', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(function (d) { return [d, t('days.' + d)]; });
+  var TIMES = []; for (var h = 0; h < 24; h++) { ['00','30'].forEach(function (m) { TIMES.push((h < 10 ? '0' : '') + h + ':' + m); }); }
+  function opts(list, sel) { return list.map(function (o) { var v = Array.isArray(o) ? o[0] : o, txt = Array.isArray(o) ? o[1] : o;
+    return '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + esc(txt) + '</option>'; }).join(''); }
+  function addSlot(entry) {
+    entry = entry || { days: 'daily', time: '08:00' };
+    var times = TIMES.indexOf(entry.time) >= 0 ? TIMES : TIMES.concat([entry.time]).sort();
+    var row = document.createElement('div'); row.className = 'slot';
+    row.innerHTML = '<select class="days">' + opts(DAYS, entry.days) + '</select>' +
+      '<select class="time">' + opts(times, entry.time) + '</select>' +
+      '<button type="button" title="' + esc(t('remove')) + '">✕</button>';
+    row.querySelector('button').onclick = function () { row.remove(); };
+    $('#schedules').appendChild(row);
+  }
+  function readSlots() {
+    return Array.prototype.map.call(document.querySelectorAll('#schedules .slot'), function (r) {
+      return { days: r.querySelector('.days').value, time: r.querySelector('.time').value };
+    });
+  }
+  $('#btn-add-slot').addEventListener('click', function () { addSlot({ days: 'daily', time: '18:00' }); });
+
+  function fillForm(c) {
+    ['enabled', 'notify_immediately', 'notify_all_clear', 'include_low_spools', 'commands_enabled'].forEach(function (k) { form[k].checked = !!c[k]; });
+    ['chat_id', 'quiet_start', 'quiet_end', 'timezone', 'filaman_url'].forEach(function (k) { form[k].value = c[k] == null ? '' : c[k]; });
+    form.language.value = c.language || 'auto';
+    form.bot_token.value = '';
+    tokenSaved = !!c.has_token;
+    form.bot_token.placeholder = c.has_token ? t('cfg.token_saved') + ' ' + (c.token_hint || '') : '123456:ABC…';
+    $('#schedules').innerHTML = ''; (c.schedules || []).forEach(addSlot);
+  }
+  function formData() {
+    return {
+      enabled: form.enabled.checked,
+      bot_token: form.bot_token.value.trim() || null,
+      chat_id: form.chat_id.value.trim(),
+      schedules: readSlots(),
+      notify_immediately: form.notify_immediately.checked,
+      notify_all_clear: form.notify_all_clear.checked,
+      include_low_spools: form.include_low_spools.checked,
+      commands_enabled: form.commands_enabled.checked,
+      quiet_start: form.quiet_start.value, quiet_end: form.quiet_end.value,
+      timezone: form.timezone.value.trim() || 'Europe/Berlin',
+      language: form.language.value,
+      filaman_url: form.filaman_url.value.trim()
+    };
+  }
+  function loadConfig() {
+    return api('GET', API + '/config').then(function (c) { form.hidden = false; fillForm(c); })
+      .catch(function (e) { if (e.status === 401 || e.status === 403) $('#no-admin').hidden = false; else say($('#cfg-msg'), e.message); form.hidden = e.status === 401 || e.status === 403; });
+  }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var d = formData();
+    if (d.enabled && (!d.chat_id || (!d.bot_token && !tokenSaved))) { say($('#cfg-msg'), t('msg.need')); return; }
+    api('PUT', API + '/config', d).then(function (c) { fillForm(c); say($('#cfg-msg'), t('msg.saved'), true); loadStatus(); })
+      .catch(function (e) { say($('#cfg-msg'), e.message); });
+  });
+  $('#btn-test').addEventListener('click', function () {
+    var btn = this; btn.disabled = true; say($('#cfg-msg'), '');
+    // Erst speichern, damit der Test an die eingetragene Chat-ID geht
+    api('PUT', API + '/config', formData()).then(function (c) { fillForm(c); return api('POST', API + '/test', {}); })
+      .then(function () { say($('#cfg-msg'), t('msg.test_ok'), true); })
+      .catch(function (e) { say($('#cfg-msg'), e.message); }).finally(function () { btn.disabled = false; });
+  });
+  $('#btn-send').addEventListener('click', function () {
+    var btn = this; btn.disabled = true; say($('#cfg-msg'), '');
+    api('PUT', API + '/config', formData()).then(function (c) { fillForm(c); return api('POST', API + '/send-now'); })
+      .then(function (r) { say($('#cfg-msg'), r.count ? t('msg.sent', { n: r.count }) : t('msg.sent_ok'), true); loadStatus(); })
+      .catch(function (e) { say($('#cfg-msg'), e.message); }).finally(function () { btn.disabled = false; });
+  });
+  $('#btn-detect').addEventListener('click', function () {
+    var box = $('#chats'); box.innerHTML = '<span class="hint">' + esc(t('msg.searching')) + '</span>';
+    api('POST', API + '/detect-chat', { bot_token: form.bot_token.value.trim() || null }).then(function (r) {
+      if (!r.chats.length) { box.innerHTML = '<span class="hint">' + esc(t('msg.no_chats')) + '</span>'; return; }
+      box.innerHTML = '';
+      r.chats.forEach(function (c) {
+        var b = document.createElement('button'); b.type = 'button';
+        b.textContent = (c.name || c.type) + ' (' + c.id + ')';
+        b.onclick = function () { form.chat_id.value = c.id; box.innerHTML = ''; };
+        box.appendChild(b);
+      });
+    }).catch(function (e) { box.innerHTML = '<span class="msg err">' + esc(e.message) + '</span>'; });
+  });
+
+  // ---------- Mindestbestände / minimum stock ----------
+  var sortKey = null, sortDir = 1;
+  function minOf(f) { return f.id in edits ? edits[f.id] : f.min_g; }
+  function watchRank(f) { var v = minOf(f); return !v ? 2 : (f.total_g < v ? 0 : 1); }   // unter Min < ok < aus
+  function nameOf(f) { return [f.manufacturer, f.designation, f.color_name].join(' ').toLowerCase(); }
+  var SORTERS = {
+    id: function (f) { return f.id; },
+    name: nameOf,
+    material: function (f) { return (f.material_type || '').toLowerCase(); },
+    spools: function (f) { return f.spool_count; },
+    stock: function (f) { return f.total_g; },
+    min: function (f) { var v = minOf(f); return v == null ? -1 : v; },
+    watch: watchRank
+  };
+  function visible() {
+    var q = $('#filter').value.trim().toLowerCase(), mode = $('#watch-filter').value, mat = $('#material-filter').value;
+    var list = filaments.filter(function (f) {
+      var val = minOf(f);
+      if (mode === 'set' && !val) return false;
+      if (mode === 'unset' && val) return false;
+      if (mat && (f.material_type || '') !== mat) return false;
+      if (!q) return true;
+      return [f.id, f.manufacturer, f.designation, f.color_name, f.material_type].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    if (sortKey) {
+      var key = SORTERS[sortKey];
+      list.sort(function (a, b) {
+        var x = key(a), y = key(b);
+        if (x < y) return -sortDir; if (x > y) return sortDir;
+        return nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : a.id - b.id;   // stabil nach Name
+      });
+    }
+    return list;
+  }
+  function filTitle(f) {
+    return '<b>' + esc((f.manufacturer || '') + ' ' + (f.designation || '')) + '</b>' + (f.color_name ? ' <span class="muted">(' + esc(f.color_name) + ')</span>' : '');
+  }
+  function fillMaterials() {
+    var sel = $('#material-filter'), cur = sel.value;
+    var mats = Array.from(new Set(filaments.map(function (f) { return f.material_type || ''; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); });
+    sel.innerHTML = '<option value="">' + esc(t('min.f_material')) + '</option>' +
+      mats.map(function (m) { return '<option value="' + esc(m) + '"' + (m === cur ? ' selected' : '') + '>' + esc(m) + ' (' + filaments.filter(function (f) { return f.material_type === m; }).length + ')</option>'; }).join('');
+  }
+  document.querySelectorAll('#fil-table th.sort').forEach(function (th) {
+    th.title = t('min.sort_hint');
+    th.addEventListener('click', function () {
+      var k = th.getAttribute('data-sort');
+      if (sortKey === k) { sortDir = -sortDir; if (sortDir === 1) { sortKey = null; } }   // auf, ab, aus
+      else { sortKey = k; sortDir = 1; }
+      document.querySelectorAll('#fil-table th.sort').forEach(function (h) { h.classList.remove('asc', 'desc'); });
+      if (sortKey) th.classList.add(sortDir === 1 ? 'asc' : 'desc');
+      try { localStorage.setItem('stock_alarm_sort', JSON.stringify([sortKey, sortDir])); } catch (e) {}
+      renderFil();
+    });
+  });
+  try {   // letzte Sortierung merken
+    var saved = JSON.parse(localStorage.getItem('stock_alarm_sort') || 'null');
+    if (saved && SORTERS[saved[0]]) {
+      sortKey = saved[0]; sortDir = saved[1] === -1 ? -1 : 1;
+      var th0 = document.querySelector('#fil-table th[data-sort="' + sortKey + '"]');
+      if (th0) th0.classList.add(sortDir === 1 ? 'asc' : 'desc');
+    }
+  } catch (e) {}
+  function renderFil() {
+    var tb = $('#fil-table tbody'); tb.innerHTML = '';
+    visible().forEach(function (f) {
+      var val = minOf(f);
+      var low = val && f.total_g < val;
+      tb.insertAdjacentHTML('beforeend',
+        '<tr class="' + (f.id in edits ? 'changed' : '') + '">' +
+        '<td class="num id"><a href="/filaments/' + f.id + '" target="_top" style="color:inherit">' + f.id + '</a></td>' +
+        '<td>' + filTitle(f) + '</td><td>' + esc(f.material_type || '–') + '</td>' +
+        '<td class="num">' + f.spool_count + '</td><td class="num' + (low ? ' low' : '') + '">' + grams(f.total_g) + '</td>' +
+        '<td class="num"><input type="number" min="0" step="50" data-id="' + f.id + '" value="' + (val == null ? '' : val) + '" placeholder="' + esc(t('min.empty_ph')) + '" /></td>' +
+        '<td>' + (val ? (low ? '<span class="low">' + esc(t('w.low')) + '</span>' : '<span class="ok">' + esc(t('w.ok')) + '</span>') : '<span class="muted">' + esc(t('w.off')) + '</span>') + '</td></tr>');
+    });
+    var watched = filaments.filter(function (f) { return minOf(f); }).length;
+    $('#watch-count').textContent = t('min.count', { w: watched, n: filaments.length });
+    var n = Object.keys(edits).length;
+    $('#btn-save-min').disabled = !n; $('#btn-reset-min').disabled = !n;
+    $('#btn-save-min').textContent = n ? t('min.save_n', { n: n }) : t('min.save');
+  }
+  function setEdit(id, raw) {
+    var f = filaments.find(function (x) { return x.id === id; });
+    var v = raw === '' ? null : Math.max(0, Number(raw));
+    if (v === 0) v = null;
+    if ((f.min_g || null) === v) delete edits[id]; else edits[id] = v;
+  }
+  $('#fil-table').addEventListener('change', function (ev) {
+    var id = Number(ev.target.getAttribute('data-id')); if (!id) return;
+    setEdit(id, ev.target.value); renderFil();
+  });
+  $('#filter').addEventListener('input', renderFil);
+  $('#watch-filter').addEventListener('change', renderFil);
+  $('#material-filter').addEventListener('change', renderFil);
+  $('#btn-bulk').addEventListener('click', function () {
+    var raw = $('#bulk-value').value;
+    visible().forEach(function (f) { setEdit(f.id, raw); }); renderFil();
+  });
+  $('#btn-reset-min').addEventListener('click', function () { edits = {}; renderFil(); say($('#min-msg'), ''); });
+  $('#btn-save-min').addEventListener('click', function () {
+    var groups = {};
+    Object.keys(edits).forEach(function (id) { var k = String(edits[id]); (groups[k] = groups[k] || []).push(Number(id)); });
+    var btn = this; btn.disabled = true;
+    Promise.all(Object.keys(groups).map(function (k) {
+      return api('PATCH', '/api/v1/filaments/bulk', { filament_ids: groups[k], low_stock_threshold_g: k === 'null' ? null : Number(k) });
+    })).then(function () {
+      say($('#min-msg'), t('min.saved'), true); edits = {};
+      return Promise.all([loadFilaments(), loadStatus()]);
+    }).catch(function (e) {
+      say($('#min-msg'), e.status === 403 ? t('min.forbidden') : e.message); btn.disabled = false;
+    });
+  });
+  function loadFilaments() {
+    return api('GET', API + '/filaments').then(function (r) { filaments = r.items; fillMaterials(); renderFil(); })
+      .catch(function (e) { say($('#min-msg'), e.message); });
+  }
+
+  loadStatus(); loadConfig(); loadFilaments();
+  setInterval(loadStatus, 60000);
+})();
+</script>
+</body>
+</html>
