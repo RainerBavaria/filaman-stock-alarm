@@ -302,6 +302,8 @@ class Poller(threading.Thread):
         active, lang = asyncio.run(_context(cfg))
         if not active:
             return IDLE_PAUSE
+        if s.load_poll().get("bot") != s.bot_id(cfg.bot_token):
+            s.reset_bot_state(cfg.bot_token)   # neuer Bot: alter Offset gilt nicht
         self._register_commands(cfg.bot_token, lang)
         offset = s.load_poll().get("offset")
         payload: dict[str, Any] = {"timeout": POLL_TIMEOUT, "allowed_updates": ["message", "channel_post"]}

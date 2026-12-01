@@ -13,7 +13,7 @@ Ein Plugin für [FilaMan](https://github.com/Fire-Devils/filaman-system), das di
 
 ## Funktionen
 
-- **Mindestbestand pro Filament**: Das Plugin rechnet mit der Summe aller Spulen eines Filaments. Leere und archivierte Spulen zählen nicht mit.
+- **Mindestbestand pro Filament**: Das Plugin rechnet mit der Summe aller Spulen eines Filaments. Leere und archivierte Spulen zählen nicht mit. Neue Spulen ohne gespeichertes Restgewicht zählen mit dem Netto-Gewicht des Filaments, so wie im FilaMan-Dashboard.
 - **Feste Sendezeiten, beliebig viele**: Für jede Sendezeit wählst du die Tage (*täglich, werktags, Wochenende* oder ein einzelner Wochentag) und eine Uhrzeit. So geht zum Beispiel *werktags 07:30* zusammen mit *Samstag 10:00*.
 - **Befehle im Chat**: `/status`, `/bestand Sunlu PETG`, `/hersteller`, `/spulen`, `/pause 3d` und weitere. Dafür ist keine Portfreigabe nötig.
 - **Deutsch und Englisch**: Die Plugin-Seite folgt deiner FilaMan-Sprache und wechselt automatisch mit. Die Telegram-Nachrichten nutzen ebenfalls die FilaMan-Sprache oder eine fest eingestellte. Andere Sprachen (z. B. Französisch) fallen auf Englisch zurück.
@@ -45,7 +45,7 @@ Das ist ein **privates Hobbyprojekt** und kein offizielles FilaMan-Plugin. Es wi
 
 ## Voraussetzungen
 
-- FilaMan **2.16.0** oder neuer (getestet mit 2.16.0 und 2.19.0)
+- FilaMan **2.16.0** oder neuer (getestet mit 2.16.0, 2.19.0 und 3.1.0)
 - Der FilaMan-Container braucht Internetzugang zu `api.telegram.org`
 - Ein Telegram-Konto
 

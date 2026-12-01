@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.2] – 2026-12-01
+Behebt die drei Hinweise aus dem Katalog-Review. *Fixes the three points from the catalog review (#325).*
+### Behoben / Fixed
+- **Neue Spulen ohne Restgewicht** zählen jetzt mit dem Netto-Gewicht des Filaments statt mit 0 g, so wie im Dashboard ab FilaMan 3. Das verhindert Fehlalarme.
+  *New spools without a stored remaining weight now count with the filament's net weight instead of 0 g (matches the FilaMan 3 dashboard), preventing false alerts.*
+- **Die Entwarnung geht in Ruhezeit oder Pause nicht mehr verloren.** Sie wird jetzt danach gesendet.
+  *The all-clear message is no longer lost during quiet hours or a pause; it is sent afterwards.*
+- **Telegram-Offset bei Tokenwechsel:** Update-Offset und gesehene Chats werden verworfen, wenn sich der Bot ändert. So gehen keine Befehle an den neuen Bot verloren.
+  *Update offset and seen chats are reset when the bot token changes, so no commands to the new bot are lost.*
+- Getestet mit FilaMan 3.1.0. *Tested with FilaMan 3.1.0.*
+
 ## [1.5.1] – 2026-11-30
 ### Geändert / Changed
 - README: Hinweis „privates Hobbyprojekt, ohne Gewähr“. *README: hobby project disclaimer.*

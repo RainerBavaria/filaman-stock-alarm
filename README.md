@@ -13,7 +13,7 @@ A plugin for [FilaMan](https://github.com/Fire-Devils/filaman-system) that sends
 
 ## Features
 
-- **Minimum stock per filament**: The plugin uses the total of all spools of a filament. Empty and archived spools don't count.
+- **Minimum stock per filament**: The plugin uses the total of all spools of a filament. Empty and archived spools don't count. New spools without a stored remaining weight count with the filament's net weight, like on the FilaMan dashboard.
 - **Fixed send times, as many as you like**: For each send time you pick the days (*daily, weekdays, weekend* or a single weekday) and a time, e.g. *weekdays 07:30* together with *Saturday 10:00*.
 - **Chat commands**: `/status`, `/stock Sunlu PETG`, `/brands`, `/spools`, `/pause 3d` and more. No port forwarding needed.
 - **English and German**: The plugin page follows your FilaMan language and switches automatically when you change it. Telegram messages use your FilaMan language too, or a fixed language you choose. Other languages (e.g. French) fall back to English.
@@ -31,7 +31,7 @@ This is a **private hobby project**, not an official FilaMan plugin. It is provi
 
 ## Requirements
 
-- FilaMan **2.16.0** or newer (tested with 2.16.0 and 2.19.0)
+- FilaMan **2.16.0** or newer (tested with 2.16.0, 2.19.0 and 3.1.0)
 - The FilaMan container needs internet access to `api.telegram.org`
 - A Telegram account
 

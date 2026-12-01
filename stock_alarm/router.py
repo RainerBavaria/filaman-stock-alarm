@@ -85,6 +85,8 @@ async def put_config(body: ConfigUpdate, principal=RequirePermission(ADMIN)):
     else:
         data["bot_token"] = current.bot_token
     cfg = service.save_config(service.Config.from_dict(data))
+    if cfg.bot_token != current.bot_token:
+        service.reset_bot_state(cfg.bot_token)
     if [ (e["days"], e["time"]) for e in cfg.schedules ] != [ (e["days"], e["time"]) for e in current.schedules ] or cfg.timezone != current.timezone or (cfg.ready and not current.ready):
         service.reset_schedule_marker()
     return cfg.public()

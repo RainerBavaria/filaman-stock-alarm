@@ -2,7 +2,7 @@
   "plugin_key": "stock_alarm",
   "name": "Stock Alarm",
   "plugin_type": "integration",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Telegram alerts when filaments drop below their minimum stock. Scheduled summaries (days + time), chat commands like /status and /bestand, quiet hours and pause. Only filaments with a minimum stock set are monitored. UI and messages in English and German (follows the FilaMan language).",
   "author": "RainerBavaria",
   "homepage": "https://github.com/RainerBavaria/filaman-stock-alarm",

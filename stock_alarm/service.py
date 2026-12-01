@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import fcntl
+import hashlib
 import html
 import json
 import logging
@@ -25,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -218,6 +219,16 @@ def update_poll(**changes: Any) -> dict[str, Any]:
         return data
 
 
+def bot_id(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()[:16] if token else ""
+
+
+def reset_bot_state(token: str) -> None:
+    """Update-IDs (offset) und gesehene Chats gehoeren zu einem Bot: bei
+    Tokenwechsel verwerfen, sonst gehen Befehle an den neuen Bot verloren."""
+    update_poll(bot=bot_id(token) or None, offset=None, seen_chats=None)
+
+
 def paused_until(now: datetime | None = None) -> datetime | None:
     """Ende der Pause (per /pause), oder None wenn nicht pausiert."""
     until = _parse_dt(load_poll().get("paused_until"))
@@ -242,15 +253,31 @@ async def resolve_lang(db: AsyncSession, cfg: Config) -> str:
     return i18n.norm(lang)
 
 
+def stock_weight():
+    """Bestandsgewicht einer Spule wie im FilaMan-Dashboard (ab 3.x):
+    gespeichertes Restgewicht; fehlt es bei einer neuen Spule, das Netto-Gewicht
+    des Filaments (raw_material_weight_g). Sonst 0. Braucht Joins auf Filament
+    und SpoolStatus."""
+    inferred = and_(
+        Spool.remaining_weight_g.is_(None),
+        SpoolStatus.key == "new",
+        Filament.raw_material_weight_g > 0,
+    )
+    return func.coalesce(
+        case((inferred, Filament.raw_material_weight_g), else_=Spool.remaining_weight_g), 0
+    )
+
+
 def _counted_spools():
-    # Summe der Restgewichte aller Spulen ohne archived/empty; NULL zaehlt als 0.
+    # Summe der Bestandsgewichte aller Spulen ohne archived/empty.
     return (
         select(
             Spool.filament_id.label("filament_id"),
-            func.coalesce(func.sum(func.coalesce(Spool.remaining_weight_g, 0)), 0).label("total"),
+            func.coalesce(func.sum(stock_weight()), 0).label("total"),
             func.count(Spool.id).label("spool_count"),
         )
         .join(SpoolStatus, Spool.status_id == SpoolStatus.id)
+        .join(Filament, Spool.filament_id == Filament.id)
         .where(SpoolStatus.key.notin_(("archived", "empty")))
         .group_by(Spool.filament_id)
         .subquery()
@@ -704,7 +731,14 @@ async def run_check(db: AsyncSession, *, force: bool = False) -> dict[str, Any]:
         state["last_message_at"] = now.isoformat()
         state["last_reason"] = reason
     state["notified_keys"] = sorted(notified)
-    state["had_items"] = bool(items)
+    if items:
+        state["had_items"] = True
+    elif sent and reason in ("all_clear", "manual"):
+        state["had_items"] = False
+    elif cfg.ready and cfg.notify_all_clear and state.get("had_items") and (paused or in_quiet_hours(cfg, now)):
+        pass   # Entwarnung steht noch aus: nach Ruhezeit/Pause senden
+    else:
+        state["had_items"] = False
     state["last_check_at"] = now.isoformat()
     state.pop("last_error", None)
     save_state(state)
