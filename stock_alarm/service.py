@@ -575,9 +575,12 @@ def chat_info(chat: dict[str, Any]) -> dict[str, Any]:
 async def detect_chats(token: str) -> list[dict[str, Any]]:
     """Chats aus den letzten Bot-Updates lesen (nachdem man dem Bot geschrieben hat)."""
     chats: dict[str, dict[str, Any]] = {}
-    # Laeuft der Befehls-Empfang, holt er die Nachrichten ab und merkt sich die Chats.
-    for chat in load_poll().get("seen_chats") or []:
-        chats[chat["id"]] = chat
+    # Laeuft der Befehls-Empfang, holt er die Nachrichten ab und merkt sich die Chats –
+    # aber nur fuer genau diesen Bot (neu eingegebener Token = andere Chats).
+    poll = load_poll()
+    if poll.get("bot") == bot_id(token):
+        for chat in poll.get("seen_chats") or []:
+            chats[chat["id"]] = chat
     try:
         result = await asyncio.to_thread(_telegram_call, token, "getUpdates", {"limit": 50, "timeout": 0})
     except TelegramError:

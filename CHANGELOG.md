@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.3] – 2026-12-01
+### Behoben / Fixed
+- „Chat finden“ mit einem neu eingegebenen, noch nicht gespeicherten Token zeigt keine Chats des alten Bots mehr an. Das ergänzt den Fix aus 1.5.2.
+  *"Find chat" with a newly entered, not yet saved token no longer lists chats of the previous bot (completes the 1.5.2 token-change fix).*
+- Getestet mit FilaMan 2.16.0, 2.19.0 und 3.1.0. *Tested with FilaMan 2.16.0, 2.19.0 and 3.1.0.*
+
 ## [1.5.2] – 2026-12-01
 Behebt die drei Hinweise aus dem Katalog-Review. *Fixes the three points from the catalog review (#325).*
 ### Behoben / Fixed
