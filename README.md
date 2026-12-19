@@ -32,7 +32,7 @@ This is a **private hobby project**, not an official FilaMan plugin. It is provi
 
 ## Requirements
 
-- FilaMan **2.16.0** or newer (tested with 2.16.0, 2.19.0 and 3.1.0)
+- FilaMan **2.16.0** or newer (tested with 2.16.0, 2.19.0, 3.1.0 and 3.12.2)
 - The FilaMan container needs internet access to `api.telegram.org`
 - A Telegram account
 
