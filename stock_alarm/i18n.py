@@ -41,6 +41,13 @@ T: dict[str, dict[str, str]] = {
     "list.low_spools": {"de": "🧵 {n} fast leere Spule{s}:", "en": "🧵 {n} nearly empty spool{s}:"},
     "list.spool_line": {"de": "• #{id} {title} – noch {left}", "en": "• #{id} {title} – {left} left"},
     "list.open": {"de": "FilaMan öffnen", "en": "Open FilaMan"},
+    "list.group_tag": {"de": "Ersatzgruppe", "en": "substitute group"},
+    "stock.in_group": {"de": " · Gruppe „{name}“", "en": " · group “{name}”"},
+    "err.group_name": {"de": "Jede Gruppe braucht einen Namen.", "en": "Every group needs a name."},
+    "err.group_dup": {
+        "de": "Filament #{id} ist schon in der Gruppe „{a}“ und kann nicht auch in „{b}“ sein.",
+        "en": "Filament #{id} is already in group “{a}” and can't also be in “{b}”.",
+    },
     "msg.all_ok": {
         "de": "✅ <b>FilaMan</b>: Alle überwachten Filamente liegen über ihrem Mindestbestand.",
         "en": "✅ <b>FilaMan</b>: All monitored filaments are above their minimum stock.",

@@ -63,6 +63,14 @@
     .slot button { padding:4px 10px; }
     .note { border:1px solid var(--accent); border-radius:10px; padding:10px 12px; margin:0 0 10px; }
     .ok { color:var(--accent); }
+    .group { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+    .group .row input.g-name { flex:2; min-width:140px; font-weight:600; }
+    .group .row input.g-min { flex:0 0 130px; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+    .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:2px 4px 2px 10px; font-size:13px; }
+    .chip button { border:0; background:transparent; padding:0 6px; cursor:pointer; color:var(--muted); }
+    .g-total { font-size:13px; white-space:nowrap; }
+    .g-members { font-size:12px; color:var(--muted); }
     [hidden] { display:none !important; }
     .tablewrap { overflow-x:auto; }
   </style>
@@ -139,6 +147,19 @@
       </div>
       <div class="msg" id="cfg-msg"></div>
     </form>
+  </section>
+
+  <!-- Ersatzgruppen / substitute groups -->
+  <section class="card" id="groups-card">
+    <h2 data-t="grp.title"></h2>
+    <p class="hint" style="margin-top:-6px" data-t="grp.hint"></p>
+    <div id="groups"></div>
+    <div class="actions">
+      <button type="button" id="btn-add-group" data-t="grp.add"></button>
+      <button type="button" class="primary" id="btn-save-groups" disabled data-t="grp.save"></button>
+      <button type="button" id="btn-reset-groups" disabled data-t="grp.discard"></button>
+    </div>
+    <div class="msg" id="grp-msg"></div>
   </section>
 
   <!-- Mindestbestände / Minimum stock -->
@@ -233,7 +254,16 @@
       'min.save': 'Änderungen speichern', 'min.save_n': '{n} Änderung(en) speichern',
       'min.count': '{w} von {n} Filamenten werden überwacht.',
       'min.saved': 'Mindestbestände gespeichert.', 'min.forbidden': 'Keine Berechtigung zum Ändern von Filamenten.',
-      'w.ok': '✓ überwacht', 'w.low': '⚠️ unter Minimum', 'w.off': '– nicht überwacht',
+      'w.ok': '✓ überwacht', 'w.low': '⚠️ unter Minimum', 'w.off': '– nicht überwacht', 'w.group': '↳ über Gruppe „{name}“',
+      'min.grouped_ph': 'Gruppe',
+      'grp.title': 'Ersatzgruppen', 'grp.tag': 'Ersatzgruppe',
+      'grp.hint': 'Austauschbare Filamente (z. B. PLA Schwarz von zwei Herstellern) bekommen einen gemeinsamen Mindestbestand. Gemeldet wird nur, wenn die Summe aller Mitglieder darunter fällt. Mitglieder werden nur über die Gruppe überwacht, ihr eigener Mindestbestand gilt dann nicht.',
+      'grp.add': '+ Neue Gruppe', 'grp.save': 'Gruppen speichern', 'grp.discard': 'Verwerfen',
+      'grp.name_ph': 'Name, z. B. PLA Schwarz', 'grp.min_ph': 'Mindestbestand (g)',
+      'grp.add_member': '+ Filament hinzufügen …', 'grp.stock': 'Bestand', 'grp.empty': 'Noch keine Gruppen.',
+      'grp.no_members': 'Noch keine Filamente in dieser Gruppe.', 'grp.delete': 'Gruppe löschen',
+      'grp.saved': 'Gruppen gespeichert.', 'grp.forbidden': 'Nur ein Administrator kann Gruppen ändern.',
+      'grp.need_name': 'Bitte jeder Gruppe einen Namen geben.',
       'st.on': 'Alarm aktiv', 'st.off': 'Alarm inaktiv', 'st.check': 'letzte Prüfung', 'st.msg': 'letzte Nachricht',
       'st.next': 'nächste Liste', 'st.no_slot': 'keine Sendezeit eingestellt', 'st.quiet': '🌙 Ruhezeit',
       'st.paused': '⏸ pausiert', 'st.until': 'bis', 'st.forever': '(bis /weiter)', 'st.resume': 'Pause aufheben',
@@ -281,7 +311,16 @@
       'min.save': 'Save changes', 'min.save_n': 'Save {n} change(s)',
       'min.count': '{w} of {n} filaments are monitored.',
       'min.saved': 'Minimum stock saved.', 'min.forbidden': 'You are not allowed to change filaments.',
-      'w.ok': '✓ monitored', 'w.low': '⚠️ below minimum', 'w.off': '– not monitored',
+      'w.ok': '✓ monitored', 'w.low': '⚠️ below minimum', 'w.off': '– not monitored', 'w.group': '↳ via group “{name}”',
+      'min.grouped_ph': 'group',
+      'grp.title': 'Substitute groups', 'grp.tag': 'substitute group',
+      'grp.hint': 'Interchangeable filaments (e.g. black PLA from two brands) share one minimum stock. You only get an alert when the total of all members drops below it. Members are monitored only through their group; their own minimum stock is ignored.',
+      'grp.add': '+ New group', 'grp.save': 'Save groups', 'grp.discard': 'Discard',
+      'grp.name_ph': 'Name, e.g. Black PLA', 'grp.min_ph': 'Minimum stock (g)',
+      'grp.add_member': '+ Add filament …', 'grp.stock': 'Stock', 'grp.empty': 'No groups yet.',
+      'grp.no_members': 'No filaments in this group yet.', 'grp.delete': 'Delete group',
+      'grp.saved': 'Groups saved.', 'grp.forbidden': 'Only an administrator can change groups.',
+      'grp.need_name': 'Please give every group a name.',
       'st.on': 'Alarm active', 'st.off': 'Alarm inactive', 'st.check': 'last check', 'st.msg': 'last message',
       'st.next': 'next list', 'st.no_slot': 'no send time set', 'st.quiet': '🌙 quiet hours',
       'st.paused': '⏸ paused', 'st.until': 'until', 'st.forever': '(until /resume)', 'st.resume': 'End pause',
@@ -356,9 +395,12 @@
       $('#low-empty').hidden = s.items.length > 0; $('#low-table').hidden = s.items.length === 0;
       s.items.forEach(function (i) {
         var pct = i.min_g ? Math.min(100, Math.round(i.total_g / i.min_g * 100)) : 0;
-        var name = i.kind === 'spool' ? '🧵 ' + esc(t('spool')) + ' #' + i.spool_id + ' – ' + title(i) : title(i);
+        var name = i.kind === 'spool' ? '🧵 ' + esc(t('spool')) + ' #' + i.spool_id + ' – ' + title(i)
+          : i.kind === 'group' ? '👥 <b>' + esc(i.name) + '</b> <span class="muted">(' + esc(t('grp.tag')) + ')</span><div class="g-members">' +
+              i.members.map(function (m) { return esc(m.manufacturer + ' ' + m.designation + (m.color_name ? ' (' + m.color_name + ')' : '')) + ' ' + grams(m.total_g); }).join(' · ') + '</div>'
+          : title(i);
         tb.insertAdjacentHTML('beforeend',
-          '<tr><td><a href="/filaments/' + i.filament_id + '" target="_top" style="color:inherit;text-decoration:none">' + name + '</a></td>' +
+          '<tr><td>' + (i.kind === 'group' ? name : '<a href="/filaments/' + i.filament_id + '" target="_top" style="color:inherit;text-decoration:none">' + name + '</a>') + '</td>' +
           '<td class="num low">' + grams(i.total_g) + '</td><td class="num">' + grams(i.min_g) + '</td>' +
           '<td class="num">' + (i.kind === 'filament' ? grams(Math.max(0, i.min_g - i.total_g)) : '') + '</td>' +
           '<td><div class="bar"><span style="width:' + pct + '%"></span></div></td></tr>');
@@ -454,7 +496,8 @@
   // ---------- Mindestbestände / minimum stock ----------
   var sortKey = null, sortDir = 1;
   function minOf(f) { return f.id in edits ? edits[f.id] : f.min_g; }
-  function watchRank(f) { var v = minOf(f); return !v ? 2 : (f.total_g < v ? 0 : 1); }   // unter Min < ok < aus
+  function isWatched(f) { return !!f.group || !!minOf(f); }
+  function watchRank(f) { if (f.group) return 1; var v = minOf(f); return !v ? 2 : (f.total_g < v ? 0 : 1); }   // unter Min < ok < aus
   function nameOf(f) { return [f.manufacturer, f.designation, f.color_name].join(' ').toLowerCase(); }
   var SORTERS = {
     id: function (f) { return f.id; },
@@ -469,8 +512,8 @@
     var q = $('#filter').value.trim().toLowerCase(), mode = $('#watch-filter').value, mat = $('#material-filter').value;
     var list = filaments.filter(function (f) {
       var val = minOf(f);
-      if (mode === 'set' && !val) return false;
-      if (mode === 'unset' && val) return false;
+      if (mode === 'set' && !isWatched(f)) return false;
+      if (mode === 'unset' && isWatched(f)) return false;
       if (mat && (f.material_type || '') !== mat) return false;
       if (!q) return true;
       return [f.id, f.manufacturer, f.designation, f.color_name, f.material_type].join(' ').toLowerCase().indexOf(q) >= 0;
@@ -518,16 +561,20 @@
     var tb = $('#fil-table tbody'); tb.innerHTML = '';
     visible().forEach(function (f) {
       var val = minOf(f);
-      var low = val && f.total_g < val;
+      var low = !f.group && val && f.total_g < val;
+      var minCell = f.group
+        ? '<input type="number" disabled placeholder="' + esc(t('min.grouped_ph')) + '" title="' + esc(t('w.group', { name: f.group })) + '" />'
+        : '<input type="number" min="0" step="50" data-id="' + f.id + '" value="' + (val == null ? '' : val) + '" placeholder="' + esc(t('min.empty_ph')) + '" />';
+      var watchCell = f.group ? '<span class="ok">' + esc(t('w.group', { name: f.group })) + '</span>'
+        : (val ? (low ? '<span class="low">' + esc(t('w.low')) + '</span>' : '<span class="ok">' + esc(t('w.ok')) + '</span>') : '<span class="muted">' + esc(t('w.off')) + '</span>');
       tb.insertAdjacentHTML('beforeend',
         '<tr class="' + (f.id in edits ? 'changed' : '') + '">' +
         '<td class="num id"><a href="/filaments/' + f.id + '" target="_top" style="color:inherit">' + f.id + '</a></td>' +
         '<td>' + filTitle(f) + '</td><td>' + esc(f.material_type || '–') + '</td>' +
         '<td class="num">' + f.spool_count + '</td><td class="num' + (low ? ' low' : '') + '">' + grams(f.total_g) + '</td>' +
-        '<td class="num"><input type="number" min="0" step="50" data-id="' + f.id + '" value="' + (val == null ? '' : val) + '" placeholder="' + esc(t('min.empty_ph')) + '" /></td>' +
-        '<td>' + (val ? (low ? '<span class="low">' + esc(t('w.low')) + '</span>' : '<span class="ok">' + esc(t('w.ok')) + '</span>') : '<span class="muted">' + esc(t('w.off')) + '</span>') + '</td></tr>');
+        '<td class="num">' + minCell + '</td><td>' + watchCell + '</td></tr>');
     });
-    var watched = filaments.filter(function (f) { return minOf(f); }).length;
+    var watched = filaments.filter(isWatched).length;
     $('#watch-count').textContent = t('min.count', { w: watched, n: filaments.length });
     var n = Object.keys(edits).length;
     $('#btn-save-min').disabled = !n; $('#btn-reset-min').disabled = !n;
@@ -548,7 +595,7 @@
   $('#material-filter').addEventListener('change', renderFil);
   $('#btn-bulk').addEventListener('click', function () {
     var raw = $('#bulk-value').value;
-    visible().forEach(function (f) { setEdit(f.id, raw); }); renderFil();
+    visible().forEach(function (f) { if (!f.group) setEdit(f.id, raw); }); renderFil();
   });
   $('#btn-reset-min').addEventListener('click', function () { edits = {}; renderFil(); say($('#min-msg'), ''); });
   $('#btn-save-min').addEventListener('click', function () {
@@ -565,11 +612,85 @@
     });
   });
   function loadFilaments() {
-    return api('GET', API + '/filaments').then(function (r) { filaments = r.items; fillMaterials(); renderFil(); })
+    return api('GET', API + '/filaments').then(function (r) { filaments = r.items; fillMaterials(); renderFil(); renderGroups(); })
       .catch(function (e) { say($('#min-msg'), e.message); });
   }
 
-  loadStatus(); loadConfig(); loadFilaments();
+  // ---------- Ersatzgruppen / substitute groups ----------
+  var groups = [], savedGroups = '[]';
+  function filById(id) { return filaments.find(function (f) { return f.id === id; }); }
+  function filLabel(f) { return '#' + f.id + ' ' + (f.manufacturer || '') + ' ' + (f.designation || '') + (f.color_name ? ' (' + f.color_name + ')' : '') + (f.material_type ? ' · ' + f.material_type : ''); }
+  function groupsDirty() { return JSON.stringify(groups) !== savedGroups; }
+  function updateGroupButtons() { var d = groupsDirty(); $('#btn-save-groups').disabled = !d; $('#btn-reset-groups').disabled = !d; }
+  function renderGroups() {
+    var box = $('#groups'); box.innerHTML = '';
+    if (!groups.length) { box.innerHTML = '<p class="muted">' + esc(t('grp.empty')) + '</p>'; updateGroupButtons(); return; }
+    var taken = {}; groups.forEach(function (g) { g.members.forEach(function (id) { taken[id] = true; }); });
+    var free = filaments.filter(function (f) { return !taken[f.id]; })
+      .sort(function (a, b) { return filLabel(a).replace(/^#\d+ /, '').localeCompare(filLabel(b).replace(/^#\d+ /, '')); });
+    groups.forEach(function (g, gi) {
+      var total = g.members.reduce(function (sum, id) { var f = filById(id); return sum + (f ? f.total_g : 0); }, 0);
+      var low = g.min_g && total < g.min_g;
+      var el = document.createElement('div'); el.className = 'group'; el.setAttribute('data-gi', gi);
+      el.innerHTML =
+        '<div class="row">' +
+          '<input type="text" class="g-name" maxlength="60" value="' + esc(g.name) + '" placeholder="' + esc(t('grp.name_ph')) + '" />' +
+          '<input type="number" class="g-min" min="0" step="50" value="' + (g.min_g || '') + '" placeholder="' + esc(t('grp.min_ph')) + '" />' +
+          '<span class="g-total ' + (low ? 'low' : 'muted') + '">' + esc(t('grp.stock')) + ': ' + grams(total) + (low ? ' ⚠️' : '') + '</span>' +
+          '<button type="button" class="g-del" title="' + esc(t('grp.delete')) + '">✕</button>' +
+        '</div>' +
+        '<div class="chips">' + (g.members.length ? g.members.map(function (id) {
+          var f = filById(id); if (!f) return '';
+          return '<span class="chip">' + esc(filLabel(f)) + ' – ' + grams(f.total_g) + '<button type="button" class="g-rm" data-id="' + id + '">✕</button></span>';
+        }).join('') : '<span class="hint">' + esc(t('grp.no_members')) + '</span>') + '</div>' +
+        '<select class="g-add"><option value="">' + esc(t('grp.add_member')) + '</option>' +
+          free.map(function (f) { return '<option value="' + f.id + '">' + esc(filLabel(f)) + ' – ' + grams(f.total_g) + '</option>'; }).join('') +
+        '</select>';
+      box.appendChild(el);
+    });
+    updateGroupButtons();
+  }
+  $('#groups').addEventListener('input', function (ev) {
+    var el = ev.target.closest('.group'); if (!el) return;
+    var g = groups[Number(el.getAttribute('data-gi'))];
+    if (ev.target.classList.contains('g-name')) g.name = ev.target.value;
+    if (ev.target.classList.contains('g-min')) { var v = Number(ev.target.value); g.min_g = v > 0 ? v : null; }
+    updateGroupButtons();
+  });
+  $('#groups').addEventListener('change', function (ev) {
+    var el = ev.target.closest('.group'); if (!el) return;
+    var g = groups[Number(el.getAttribute('data-gi'))];
+    if (ev.target.classList.contains('g-add') && ev.target.value) { g.members.push(Number(ev.target.value)); renderGroups(); }
+    if (ev.target.classList.contains('g-min')) renderGroups();   // Bestand/Warnung neu anzeigen
+  });
+  $('#groups').addEventListener('click', function (ev) {
+    var el = ev.target.closest('.group'); if (!el) return;
+    var gi = Number(el.getAttribute('data-gi'));
+    if (ev.target.classList.contains('g-del')) { groups.splice(gi, 1); renderGroups(); }
+    if (ev.target.classList.contains('g-rm')) {
+      var id = Number(ev.target.getAttribute('data-id'));
+      groups[gi].members = groups[gi].members.filter(function (m) { return m !== id; }); renderGroups();
+    }
+  });
+  $('#btn-add-group').addEventListener('click', function () {
+    groups.push({ id: null, name: '', min_g: null, members: [] }); renderGroups();
+    var inputs = document.querySelectorAll('#groups .g-name'); if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+  $('#btn-reset-groups').addEventListener('click', function () { groups = JSON.parse(savedGroups); renderGroups(); say($('#grp-msg'), ''); });
+  $('#btn-save-groups').addEventListener('click', function () {
+    if (groups.some(function (g) { return !String(g.name || '').trim(); })) { say($('#grp-msg'), t('grp.need_name')); return; }
+    var btn = this; btn.disabled = true;
+    api('PUT', API + '/groups', { groups: groups }).then(function (r) {
+      groups = r.groups; savedGroups = JSON.stringify(groups); say($('#grp-msg'), t('grp.saved'), true);
+      return Promise.all([loadFilaments(), loadStatus()]);
+    }).catch(function (e) { say($('#grp-msg'), e.status === 403 ? t('grp.forbidden') : e.message); updateGroupButtons(); });
+  });
+  function loadGroups() {
+    return api('GET', API + '/groups').then(function (r) { groups = r.groups; savedGroups = JSON.stringify(groups); renderGroups(); })
+      .catch(function (e) { say($('#grp-msg'), e.message); });
+  }
+
+  loadStatus(); loadConfig(); loadFilaments(); loadGroups();
   setInterval(loadStatus, 60000);
 })();
 </script>

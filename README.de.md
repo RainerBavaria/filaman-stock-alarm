@@ -7,13 +7,14 @@ Ein Plugin für [FilaMan](https://github.com/Fire-Devils/filaman-system), das di
 ![Bestandsalarm in FilaMan](docs/screenshot-brand.png)
 
 > ### ℹ️ Wichtig: Überwacht werden nur Filamente mit Mindestbestand
-> Ein Filament wird **nur** überwacht, wenn bei ihm ein **Mindestbestand** eingetragen ist.
+> Ein Filament wird **nur** überwacht, wenn bei ihm ein **Mindestbestand** eingetragen ist oder es zu einer **Ersatzgruppe** gehört.
 > Ist das Feld **leer**, wird das Filament **nicht überwacht** und es kommt nie ein Alarm.
 > So schließt du z. B. Filamente aus, die du nicht mehr nachkaufen willst: einfach den Mindestbestand leeren.
 
 ## Funktionen
 
 - **Mindestbestand pro Filament**: Das Plugin rechnet mit der Summe aller Spulen eines Filaments. Leere und archivierte Spulen zählen nicht mit. Neue Spulen ohne gespeichertes Restgewicht zählen mit dem Netto-Gewicht des Filaments, so wie im FilaMan-Dashboard.
+- **Ersatzgruppen**: Austauschbare Filamente (z. B. PLA Schwarz von zwei Herstellern) bekommen einen gemeinsamen Mindestbestand. Du wirst nur gewarnt, wenn ihr gemeinsamer Bestand knapp wird.
 - **Feste Sendezeiten, beliebig viele**: Für jede Sendezeit wählst du die Tage (*täglich, werktags, Wochenende* oder ein einzelner Wochentag) und eine Uhrzeit. So geht zum Beispiel *werktags 07:30* zusammen mit *Samstag 10:00*.
 - **Befehle im Chat**: `/status`, `/bestand Sunlu PETG`, `/hersteller`, `/spulen`, `/pause 3d` und weitere. Dafür ist keine Portfreigabe nötig.
 - **Deutsch und Englisch**: Die Plugin-Seite folgt deiner FilaMan-Sprache und wechselt automatisch mit. Die Telegram-Nachrichten nutzen ebenfalls die FilaMan-Sprache oder eine fest eingestellte. Andere Sprachen (z. B. Französisch) fallen auf Englisch zurück.
@@ -83,6 +84,22 @@ Unten auf der Plugin-Seite unter **Mindestbestände festlegen** trägst du pro F
 
 Das ist dasselbe Feld wie **„Mindestbestand (g)“** im Filament-Editor von FilaMan. Du kannst den Wert also auch dort pflegen.
 
+## Ersatzgruppen
+
+![Ersatzgruppen](docs/groups-de.png)
+
+Ist dir bei einer Farbe egal, von welchem Hersteller das Filament kommt, fasst du die austauschbaren Filamente zu einer **Ersatzgruppe** zusammen:
+
+1. Klick auf der Plugin-Seite unter **Ersatzgruppen** auf **+ Neue Gruppe**.
+2. Gib einen Namen ein (z. B. *PLA Schwarz*) und den Mindestbestand für die ganze Gruppe (z. B. 1500 g).
+3. Füge die Filamente über **+ Filament hinzufügen …** hinzu und klick auf **Gruppen speichern**.
+
+So funktioniert es:
+- Der Bestand aller Mitglieder wird zusammengezählt. Gemeldet wird nur, wenn diese Summe unter den Mindestbestand der Gruppe fällt.
+- Die Nachricht nennt die Gruppe und den Bestand jedes Mitglieds, z. B. `👥 PLA Schwarz (Ersatzgruppe) · 900 g von 1,5 kg` und darunter `Sunlu PLA Black 120 g · Bambu Lab PLA Black 780 g`.
+- Mitglieder werden **nur über ihre Gruppe** überwacht. Ihr eigener Mindestbestand wird dann ignoriert, doppelte Meldungen gibt es also nicht. In der Tabelle stehen sie als *↳ über Gruppe*.
+- Jedes Filament kann nur in einer Gruppe sein.
+
 ## Befehle im Telegram-Chat
 
 Wenn du in Telegram `/` tippst, zeigt dir der Bot alle Befehle als Menü an, in deiner Sprache. Deutsche und englische Befehlsnamen funktionieren immer beide (z. B. `/bestand` = `/stock`, `/hersteller` = `/brands`, `/spulen` = `/spools`, `/weiter` = `/resume`, `/hilfe` = `/help`).
@@ -147,6 +164,8 @@ Der Bot antwortet **nur im eingetragenen Chat**. Nachrichten aus anderen Chats i
   | POST | `/send-now` | aktuelle Liste sofort senden |
   | POST | `/resume` | Pause aufheben |
   | POST | `/detect-chat` | Chats ermitteln, die dem Bot geschrieben haben |
+  | GET | `/groups` | Ersatzgruppen |
+  | PUT | `/groups` | Ersatzgruppen speichern (ersetzt alle) |
 
 ## Fehlerbehebung
 
@@ -157,7 +176,7 @@ Der Bot antwortet **nur im eingetragenen Chat**. Nachrichten aus anderen Chats i
 | `Unauthorized` | Der Token ist falsch oder wurde bei BotFather neu erzeugt. |
 | `chat not found` / `bot was blocked` | Die Chat-ID stimmt nicht, oder der Bot wurde blockiert bzw. nie gestartet. |
 | „Telegram nicht erreichbar“ | Der Container hat keinen Internetzugang, oder DNS bzw. Proxy blockieren die Verbindung. |
-| Ein Filament wird nie gemeldet | Ist ein Mindestbestand eingetragen? Ohne Mindestbestand wird es nicht überwacht. Das zeigt die Spalte „Überwachung“ auf der Plugin-Seite. |
+| Ein Filament wird nie gemeldet | Ist es in einer Ersatzgruppe? Dann zählt nur die Summe der Gruppe. Sonst: Ist ein Mindestbestand eingetragen? Ohne Mindestbestand wird es nicht überwacht. Das zeigt die Spalte „Überwachung“ auf der Plugin-Seite. |
 | Ein Filament soll nicht mehr gemeldet werden (z. B. kaufst du es nicht nach) | Mindestbestand leeren. |
 | Es kommt nie eine Liste | Prüfe, ob der Alarm aktiv ist, ob Sendezeiten eingetragen sind, ob für Filamente ein Mindestbestand gesetzt ist und ob die Zeitzone stimmt. Mit `/status` siehst du, ob eine Pause aktiv ist. |
 

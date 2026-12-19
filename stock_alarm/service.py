@@ -55,6 +55,7 @@ PLUGIN_DIR = Path(__file__).resolve().parent
 STORE_DIR = DATA_DIR / "plugin-data" / PLUGIN_KEY
 CONFIG_FILE = STORE_DIR / "config.json"
 STATE_FILE = STORE_DIR / "state.json"
+GROUPS_FILE = STORE_DIR / "groups.json"  # Ersatzgruppen
 POLL_FILE = STORE_DIR / "telegram.json"   # Bot-Befehle: Offset, gesehene Chats, Pause
 LOCK_FILE = STORE_DIR / "scheduler.lock"
 
@@ -202,6 +203,65 @@ def save_state(state: dict[str, Any]) -> None:
         _write_json(STATE_FILE, state)
 
 
+# --------------------------------------------------------------------------
+# Ersatzgruppen: austauschbare Filamente mit gemeinsamem Mindestbestand
+# --------------------------------------------------------------------------
+
+def load_groups() -> list[dict[str, Any]]:
+    with _file_lock:
+        data = _read_json(GROUPS_FILE)
+    return [g for g in data.get("groups") or [] if isinstance(g, dict)]
+
+
+class GroupError(ValueError):
+    """Ungueltige Gruppe; key ist ein i18n-Schluessel."""
+
+    def __init__(self, key: str, **kw: Any) -> None:
+        self.key, self.kw = key, kw
+        super().__init__(key)
+
+
+def normalize_groups(raw: list[dict[str, Any]], valid_ids: set[int]) -> list[dict[str, Any]]:
+    groups: list[dict[str, Any]] = []
+    used: dict[int, str] = {}
+    next_id = max([int(g.get("id") or 0) for g in raw if str(g.get("id") or "").isdigit()] + [0]) + 1
+    for g in raw:
+        name = str(g.get("name") or "").strip()[:60]
+        if not name:
+            raise GroupError("err.group_name")
+        try:
+            min_g = float(g.get("min_g") or 0)
+        except (TypeError, ValueError):
+            min_g = 0.0
+        min_g = max(min_g, 0.0)
+        members: list[int] = []
+        for m in g.get("members") or []:
+            try:
+                fid = int(m)
+            except (TypeError, ValueError):
+                continue
+            if fid not in valid_ids or fid in members:
+                continue
+            if fid in used:
+                raise GroupError("err.group_dup", id=fid, a=used[fid], b=name)
+            used[fid] = name
+            members.append(fid)
+        gid = g.get("id")
+        if not str(gid or "").isdigit():
+            gid, next_id = next_id, next_id + 1
+        groups.append({"id": int(gid), "name": name, "min_g": min_g, "members": members})
+    return groups
+
+
+def save_groups(groups: list[dict[str, Any]]) -> None:
+    with _file_lock:
+        _write_json(GROUPS_FILE, {"groups": groups})
+
+
+def group_by_filament(groups: list[dict[str, Any]] | None = None) -> dict[int, dict[str, Any]]:
+    return {fid: g for g in (groups if groups is not None else load_groups()) for fid in g["members"]}
+
+
 def load_poll() -> dict[str, Any]:
     with _file_lock:
         return _read_json(POLL_FILE)
@@ -304,6 +364,7 @@ async def list_filaments(db: AsyncSession) -> list[dict[str, Any]]:
         .outerjoin(counted, counted.c.filament_id == Filament.id)
         .order_by(Manufacturer.name, Filament.designation, Filament.id)
     )
+    by_fil = group_by_filament()
     return [
         {
             "id": r[0],
@@ -315,6 +376,8 @@ async def list_filaments(db: AsyncSession) -> list[dict[str, Any]]:
             "spool_count": int(r[6] or 0),
             "min_g": float(r[7]) if r[7] else None,
             "discontinued": bool(r[8]),
+            "group": by_fil[r[0]]["name"] if r[0] in by_fil else None,
+            "group_id": by_fil[r[0]]["id"] if r[0] in by_fil else None,
         }
         for r in rows.all()
     ]
@@ -358,9 +421,11 @@ async def find_empty_spools(db: AsyncSession) -> list[dict[str, Any]]:
 
 
 async def find_low_stock(db: AsyncSession, include_spools: bool = False) -> list[dict[str, Any]]:
+    groups = load_groups()
+    grouped_ids = list(group_by_filament(groups))
     counted = _counted_spools()
     total = func.coalesce(counted.c.total, 0)
-    rows = await db.execute(
+    query = (
         select(
             Filament.id,
             Filament.designation,
@@ -378,6 +443,9 @@ async def find_low_stock(db: AsyncSession, include_spools: bool = False) -> list
         .where(total < Filament.low_stock_threshold_g)
         .order_by(total / Filament.low_stock_threshold_g, Filament.id)
     )
+    if grouped_ids:   # Gruppenmitglieder zaehlen nur ueber ihre Gruppe
+        query = query.where(Filament.id.notin_(grouped_ids))
+    rows = await db.execute(query)
     items: list[dict[str, Any]] = [
         {
             "key": f"f{r[0]}",
@@ -393,6 +461,29 @@ async def find_low_stock(db: AsyncSession, include_spools: bool = False) -> list
         }
         for r in rows.all()
     ]
+
+    if groups:
+        fil = {f["id"]: f for f in await list_filaments(db)}
+        for g in groups:
+            members = [fil[i] for i in g["members"] if i in fil]
+            if not g["min_g"] or not members:
+                continue
+            total_g = round(sum(m["total_g"] for m in members), 1)
+            if total_g < g["min_g"]:
+                items.append({
+                    "key": f"g{g['id']}",
+                    "kind": "group",
+                    "group_id": g["id"],
+                    "name": g["name"],
+                    "total_g": total_g,
+                    "min_g": float(g["min_g"]),
+                    "spool_count": sum(m["spool_count"] for m in members),
+                    "members": [
+                        {k: m[k] for k in ("id", "manufacturer", "designation", "color_name", "material_type", "total_g")}
+                        for m in members
+                    ],
+                })
+        items.sort(key=lambda i: (i["total_g"] / i["min_g"] if i["min_g"] else 0, i["key"]))
 
     if include_spools:
         spool_rows = await db.execute(
@@ -453,7 +544,7 @@ def _item_title(item: dict[str, Any]) -> str:
 def build_messages(items: list[dict[str, Any]], cfg: Config, *, title: str | None = None,
                    lang: str = "de") -> list[str]:
     tr = i18n.tr
-    filaments = [i for i in items if i["kind"] == "filament"]
+    filaments = [i for i in items if i["kind"] in ("filament", "group")]
     spools = [i for i in items if i["kind"] == "spool"]
     base = cfg.filaman_url or settings.public_url
 
@@ -463,14 +554,24 @@ def build_messages(items: list[dict[str, Any]], cfg: Config, *, title: str | Non
         lines.append(tr(lang, "list.count", n=n, s=i18n.plural(lang, n)))
         for item in filaments:
             missing = max(item["min_g"] - item["total_g"], 0)
-            title_html = _item_title(item)
-            if base:
-                title_html = f'<a href="{html.escape(base)}/filaments/{item["filament_id"]}">{title_html}</a>'
+            if item["kind"] == "group":
+                title_html = f"👥 <b>{html.escape(item['name'])}</b> ({tr(lang, 'list.group_tag')})"
+            else:
+                title_html = _item_title(item)
+                if base:
+                    title_html = f'<a href="{html.escape(base)}/filaments/{item["filament_id"]}">{title_html}</a>'
             sc = item["spool_count"]
             lines.append(f"• {title_html}")
             lines.append(tr(lang, "list.line", total=_g(item["total_g"], lang), min=_g(item["min_g"], lang),
                             missing=_g(missing, lang),
                             spools=tr(lang, "list.spools", n=sc, s=i18n.plural(lang, sc, "spool.plural"))))
+            if item["kind"] == "group":
+                lines.append("   " + " · ".join(
+                    html.escape(" ".join(x for x in (m["manufacturer"], m["designation"]) if x))
+                    + (f" ({html.escape(m['color_name'])})" if m.get("color_name") else "")
+                    + f" {_g(m['total_g'], lang)}"
+                    for m in item["members"]
+                ))
         lines.append("")
     if spools:
         n = len(spools)

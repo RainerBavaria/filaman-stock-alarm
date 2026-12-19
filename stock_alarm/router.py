@@ -104,6 +104,34 @@ async def get_filaments(db: DBSession, principal: PrincipalDep):
     return {"items": await service.list_filaments(db)}
 
 
+class GroupIn(BaseModel):
+    id: int | None = None
+    name: str = ""
+    min_g: float | None = None
+    members: list[int] = Field(default_factory=list)
+
+
+class GroupsBody(BaseModel):
+    groups: list[GroupIn] = Field(default_factory=list, max_length=200)
+
+
+@router.get("/groups")
+async def get_groups(principal: PrincipalDep):
+    return {"groups": service.load_groups()}
+
+
+@router.put("/groups")
+async def put_groups(request: Request, body: GroupsBody, db: DBSession, principal=RequirePermission(ADMIN)):
+    """Ersatzgruppen komplett ersetzen."""
+    valid = {f["id"] for f in await service.list_filaments(db)}
+    try:
+        groups = service.normalize_groups([g.model_dump() for g in body.groups], valid)
+    except service.GroupError as exc:
+        raise HTTPException(status_code=400, detail={"code": "group", "message": i18n.tr(ui_lang(request), exc.key, **exc.kw)})
+    service.save_groups(groups)
+    return {"groups": groups}
+
+
 @router.post("/send-now")
 async def send_now(request: Request, db: DBSession, principal=RequirePermission(ADMIN)):
     """Aktuelle Liste sofort senden (setzt das Intervall neu)."""

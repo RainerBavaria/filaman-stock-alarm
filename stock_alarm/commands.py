@@ -53,9 +53,12 @@ def _matches(item: dict[str, Any], words: list[str], fields: tuple[str, ...]) ->
 
 
 def _filament_line(f: dict[str, Any], lang: str) -> str:
-    low = f["min_g"] and f["total_g"] < f["min_g"]
+    grouped = bool(f.get("group"))
+    low = not grouped and f["min_g"] and f["total_g"] < f["min_g"]
     line = f"{'⚠️' if low else '•'} {s._item_title(f)}: {s._g(f['total_g'], lang)}"
-    if f["min_g"]:
+    if grouped:
+        line += tr(lang, "stock.in_group", name=html.escape(f["group"]))
+    elif f["min_g"]:
         line += tr(lang, "stock.min", min=s._g(f["min_g"], lang))
     if f["spool_count"] != 1:
         line += tr(lang, "stock.spools", n=f["spool_count"])
@@ -144,7 +147,7 @@ async def cmd_hersteller(db, cfg: s.Config, args: list[str], lang: str) -> list[
     lines = [tr(lang, "brand.title"), ""]
     for name in sorted(groups, key=str.lower):
         group = groups[name]
-        low = sum(1 for f in group if f["min_g"] and f["total_g"] < f["min_g"])
+        low = sum(1 for f in group if not f.get("group") and f["min_g"] and f["total_g"] < f["min_g"])
         line = tr(lang, "brand.line", name=html.escape(name), n=len(group), s=i18n.plural(lang, len(group)),
                   total=s._g(sum(f["total_g"] for f in group), lang))
         if low:

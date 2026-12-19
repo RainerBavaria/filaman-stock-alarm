@@ -7,13 +7,14 @@ A plugin for [FilaMan](https://github.com/Fire-Devils/filaman-system) that sends
 ![Stock Alarm in FilaMan](docs/screenshot-en.png)
 
 > ### ℹ️ Important: only filaments with a minimum stock are monitored
-> A filament is monitored **only** if it has a **minimum stock** set.
+> A filament is monitored **only** if it has a **minimum stock** set or belongs to a **substitute group**.
 > If the field is **empty**, the filament is **not monitored** and will never trigger an alert.
 > For example, to exclude filaments you won't buy again, just clear their minimum stock.
 
 ## Features
 
 - **Minimum stock per filament**: The plugin uses the total of all spools of a filament. Empty and archived spools don't count. New spools without a stored remaining weight count with the filament's net weight, like on the FilaMan dashboard.
+- **Substitute groups**: Interchangeable filaments (e.g. black PLA from two brands) share one minimum stock. You only get an alert when their combined stock runs low.
 - **Fixed send times, as many as you like**: For each send time you pick the days (*daily, weekdays, weekend* or a single weekday) and a time, e.g. *weekdays 07:30* together with *Saturday 10:00*.
 - **Chat commands**: `/status`, `/stock Sunlu PETG`, `/brands`, `/spools`, `/pause 3d` and more. No port forwarding needed.
 - **English and German**: The plugin page follows your FilaMan language and switches automatically when you change it. Telegram messages use your FilaMan language too, or a fixed language you choose. Other languages (e.g. French) fall back to English.
@@ -68,6 +69,22 @@ To update, upload the newer ZIP the same way. Your settings are kept.
 At the bottom of the plugin page, under **Set minimum stock**, enter a value in grams for each filament. **An empty field means the filament is not monitored.** The *Monitoring* column shows the status of every filament, and the drop-down next to the search lets you show only monitored or only unmonitored filaments.
 
 This is the same field as **"Minimum stock (g)"** in FilaMan's filament editor, so you can maintain it there too.
+
+## Substitute groups
+
+![Substitute groups](docs/groups-en.png)
+
+If you don't care which brand you use for a colour, put the interchangeable filaments into a **substitute group**:
+
+1. On the plugin page, under **Substitute groups**, click **+ New group**.
+2. Enter a name (e.g. *Black PLA*) and the minimum stock for the whole group (e.g. 1500 g).
+3. Add the filaments with **+ Add filament …**, then click **Save groups**.
+
+How it works:
+- The stock of all members is added up. You only get an alert when that total drops below the group's minimum.
+- The message lists the group with each member's stock, e.g. `👥 Black PLA (substitute group) · 900 g of 1.5 kg` followed by `Sunlu PLA Black 120 g · Bambu Lab PLA Black 780 g`.
+- Members are monitored **only through their group**, so their own minimum stock is ignored and you get no duplicate alerts. In the table they show up as *↳ via group*.
+- Each filament can belong to only one group.
 
 ## Telegram chat commands
 
@@ -133,6 +150,8 @@ The bot **only replies in the configured chat** and ignores messages from any ot
   | POST | `/send-now` | send the current list now |
   | POST | `/resume` | end the pause |
   | POST | `/detect-chat` | find chats that have messaged the bot |
+  | GET | `/groups` | substitute groups |
+  | PUT | `/groups` | save substitute groups (replaces all) |
 
 ## Troubleshooting
 
@@ -143,7 +162,7 @@ The bot **only replies in the configured chat** and ignores messages from any ot
 | `Unauthorized` | The token is wrong or was regenerated in BotFather. |
 | `chat not found` / `bot was blocked` | The chat ID is wrong, or the bot was blocked or never started. |
 | "Telegram unreachable" | The container has no internet access, or DNS/a proxy is blocking it. |
-| A filament is never reported | Does it have a minimum stock? Without one it isn't monitored, as the *Monitoring* column on the plugin page shows. |
+| A filament is never reported | Is it in a substitute group? Then only the group total counts. Otherwise: does it have a minimum stock? Without one it isn't monitored, as the *Monitoring* column on the plugin page shows. |
 | A filament should no longer be reported (e.g. you won't rebuy it) | Clear its minimum stock. |
 | No list ever arrives | Check that the alarm is active, send times are set, filaments have a minimum stock and the time zone is right. `/status` also tells you whether a pause is active. |
 

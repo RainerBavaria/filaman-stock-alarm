@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.0] – 2026-12-19
+### Neu / New
+- **Ersatzgruppen:** Austauschbare Filamente (z. B. PLA Schwarz von Sunlu und Bambu Lab) bekommen einen gemeinsamen Mindestbestand. Gemeldet wird nur, wenn die Summe aller Mitglieder darunter fällt. Mitglieder werden nur über ihre Gruppe überwacht, ihr eigener Mindestbestand wird dann ignoriert. Gruppen legst du auf der Plugin-Seite an. Telegram-Nachrichten, `/status`, `/bestand` und `/hersteller` berücksichtigen sie, und die Entwarnung kommt erst, wenn auch alle Gruppen wieder ausreichend Bestand haben.
+  *Substitute groups: interchangeable filaments share one minimum stock; alerts only when the members' combined stock drops below it. Members are monitored only through their group. Managed on the plugin page; respected by messages, `/status`, `/stock`, `/brands` and the all-clear.*
+- Neue API: `GET/PUT /api/v1/stock-alarm/groups`. *New API endpoints for groups.*
+
 ## [1.5.3] – 2026-12-01
 ### Behoben / Fixed
 - „Chat finden“ mit einem neu eingegebenen, noch nicht gespeicherten Token zeigt keine Chats des alten Bots mehr an. Das ergänzt den Fix aus 1.5.2.
