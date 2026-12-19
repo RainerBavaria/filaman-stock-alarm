@@ -46,7 +46,7 @@ Das ist ein **privates Hobbyprojekt** und kein offizielles FilaMan-Plugin. Es wi
 
 ## Voraussetzungen
 
-- FilaMan **2.16.0** oder neuer (getestet mit 2.16.0, 2.19.0, 3.1.0 und 3.12.2)
+- FilaMan **2.16.0** oder neuer (getestet mit 2.16.0, 2.19.0, 3.1.0, 3.12.2 und 3.13.1)
 - Der FilaMan-Container braucht Internetzugang zu `api.telegram.org`
 - Ein Telegram-Konto
 
